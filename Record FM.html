@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <style>
+        body { background-color: #0f172a; color: white; }
+        .card { background-color: #1e293b; border-radius: 12px; padding: 20px; }
+        .tab-btn.active { background-color: #3b82f6 !important; }
+    </style>
+</head>
+<body class="p-8">
+
+    <div class="flex justify-between items-center mb-8">
+        <h1 class="text-2xl font-bold">บันทึกรายจ่ายบริษัท</h1>
+        <button onclick="toggleModal()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg text-white">+ เพิ่มรายจ่าย</button>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 mb-8">
+        <div class="card">
+            <p class="text-gray-400">รวมทั้งปี</p>
+            <p id="totalYear" class="text-2xl text-orange-500 font-bold">฿0</p>
+        </div>
+        <div class="card">
+            <p class="text-gray-400 text-sm">เดือนสูงสุด</p>
+            <p id="maxMonth" class="text-2xl text-red-400 font-bold">฿0</p>
+        </div>
+        <div class="card">
+            <p class="text-gray-400 text-sm">จำนวนรายการ</p>
+            <p id="itemCount" class="text-2xl text-green-400 font-bold">0</p>
+        </div>
+    </div>
+
+    <div class="card mb-8">
+        <div class="flex gap-2 mb-6 border-b border-gray-700 pb-4 flex-wrap">
+            <button onclick="switchChart('monthly-total')" class="tab-btn active px-4 py-2 rounded bg-blue-600 text-white" data-tab="monthly-total">รายเดือน (รวม)</button>
+            <button onclick="switchChart('monthly-detail')" class="tab-btn px-4 py-2 rounded bg-gray-700 hover:bg-gray-600 text-white" data-tab="monthly-detail">รายเดือน (แยก)</button>
+            <button onclick="switchChart('yearly-total')" class="tab-btn px-4 py-2 rounded bg-gray-700 hover:bg-gray-600 text-white" data-tab="yearly-total">รายปี (รวม)</button>
+            <button onclick="switchChart('yearly-detail')" class="tab-btn px-4 py-2 rounded bg-gray-700 hover:bg-gray-600 text-white" data-tab="yearly-detail">รายปี (แยก)</button>
+        </div>
+        
+        <div id="monthly-total" class="chart-container" style="display: block;">
+            <h3 class="text-lg font-bold mb-4">ยอดรายเดือน (รวมหมวดหมู่)</h3>
+            <canvas id="monthlyTotalChart" style="max-height: 350px;"></canvas>
+        </div>
+        <div id="monthly-detail" class="chart-container" style="display: none;">
+            <h3 class="text-lg font-bold mb-4">ยอดรายเดือน (แยกหมวดหมู่)</h3>
+            <canvas id="monthlyDetailChart" style="max-height: 350px;"></canvas>
+        </div>
+        <div id="yearly-total" class="chart-container" style="display: none;">
+            <h3 class="text-lg font-bold mb-4">ยอดรวมตามหมวดหมู่</h3>
+            <canvas id="yearlyTotalChart" style="max-height: 350px;"></canvas>
+        </div>
+        <div id="yearly-detail" class="chart-container" style="display: none;">
+            <h3 class="text-lg font-bold mb-4">รายละเอียดตามหมวดหมู่</h3>
+            <canvas id="yearlyDetailChart" style="max-height: 350px;"></canvas>
+        </div>
+    </div>
+
+    <div class="card overflow-hidden">
+        <table class="w-full text-left">
+            <thead>
+                <tr class="text-gray-400 border-b border-gray-700">
+                    <th class="p-4">วัน/เดือน/ปี</th>
+                    <th class="p-4">หมวดหมู่</th>
+                    <th class="p-4">จำนวนเงิน</th>
+                    <th class="p-4">หมายเหตุ</th>
+                    <th class="p-4">ลบ</th>
+                </tr>
+            </thead>
+            <tbody id="expenseTableBody">
+                </tbody>
+        </table>
+    </div>
+
+        <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 items-center justify-center z-50" style="display: none;">
+        <div class="card w-96 shadow-lg">
+            <h2 class="text-xl font-bold mb-4">เพิ่มรายจ่ายใหม่</h2>
+            <form id="expenseForm">
+                <label class="text-gray-400 text-sm">เดือน</label>
+                <select id="monthSelect" class="w-full mb-3 p-2 rounded bg-gray-700 text-white" required>
+                    <option value="ม.ค.">มกราคม</option>
+                    <option value="ก.พ.">กุมภาพันธ์</option>
+                    <option value="มี.ค.">มีนาคม</option>
+                    <option value="เม.ย.">เมษายน</option>
+                    <option value="พ.ค.">พฤษภาคม</option>
+                    <option value="มิ.ย.">มิถุนายน</option>
+                    <option value="ก.ค.">กรกฎาคม</option>
+                    <option value="ส.ค.">สิงหาคม</option>
+                    <option value="ก.ย.">กันยายน</option>
+                    <option value="ต.ค.">ตุลาคม</option>
+                    <option value="พ.ย.">พฤศจิกายน</option>
+                    <option value="ธ.ค.">ธันวาคม</option>
+                </select>
+
+                <label class="text-gray-400 text-sm">ปี (ค.ศ.)</label>
+                <input type="number" id="yearInput" value="2026" class="w-full mb-3 p-2 rounded bg-gray-700 text-white" required>
+
+                <label class="text-gray-400 text-sm">หมวดหมู่</label>
+                <select id="category" class="w-full mb-3 p-2 rounded bg-gray-700 text-white" required>
+                    <option value="เงินเดือน">เงินเดือน/ค่าจ้าง</option>
+                    <option value="ค่าน้ำ">ค่าน้ำ</option>
+                    <option value="ค่าไฟ">ค่าไฟ</option>
+                    <option value="ค่าโทรศัพท์">ค่าโทรศัพท์</option>
+                    <option value="สาธารณูปโภค">สาธารณูปโภค</option>
+                    <option value="อุปกรณ์สำนักงาน">อุปกรณ์สำนักงาน</option>
+                    <option value="อุปกรณ์ไอที">อุปกรณ์ไอที</option>
+                    <option value="อุปกรณ์ช่าง">อุปกรณ์ช่าง</option>
+                    <option value="อุปกรณ์เครื่องจักร">อุปกรณ์เครื่องจักร</option>
+                    <option value="ขนส่ง">ขนส่ง</option>
+                    <option value="อื่นๆ">อื่นๆ</option>
+                </select>
+                
+                <label class="text-gray-400 text-sm">จำนวนเงิน</label>
+                <input type="number" id="amount" placeholder="0.00" class="w-full mb-3 p-2 rounded bg-gray-700 text-white" required>
+
+                <label class="text-gray-400 text-sm">หมายเหตุ</label>
+                <input type="text" id="note" placeholder="หมายเหตุ (ไม่บังคับ)" class="w-full mb-3 p-2 rounded bg-gray-700 text-white">
+                
+                <div class="flex justify-end gap-2 mt-4">
+                    <button type="button" onclick="toggleModal()" class="px-4 py-2 bg-gray-600 rounded">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 rounded text-white">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    const API_URL = 'https://sheetdb.io/api/v1/tuaj24f25xpdh';
+    const monthNames = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const categoryColors = {
+        'เงินเดือน': 'rgba(59, 130, 246, 0.8)', 'ค่าน้ำ': 'rgba(34, 197, 94, 0.8)', 'ค่าไฟ': 'rgba(239, 68, 68, 0.8)',
+        'ค่าโทรศัพท์': 'rgba(251, 200, 100, 0.8)', 'สาธารณูปโภค': 'rgba(168, 85, 247, 0.8)', 'อุปกรณ์สำนักงาน': 'rgba(14, 165, 233, 0.8)',
+        'อุปกรณ์ไอที': 'rgba(236, 72, 153, 0.8)', 'อุปกรณ์ช่าง': 'rgba(132, 204, 22, 0.8)', 'อุปกรณ์เครื่องจักร': 'rgba(249, 115, 22, 0.8)',
+        'ขนส่ง': 'rgba(6, 182, 212, 0.8)', 'อื่นๆ': 'rgba(200, 150, 141, 0.8)'
+    };
+    let monthlyTotalChartInstance = null, monthlyDetailChartInstance = null, yearlyTotalChartInstance = null, yearlyDetailChartInstance = null;
+
+    async function fetchData() {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        const tableBody = document.getElementById('expenseTableBody');
+        tableBody.innerHTML = '';
+        let total = 0, count = data.length;
+        let monthlyData = {}, categoryData = {};
+        data.forEach(item => {
+            total += parseFloat(item.amount || 0);
+            const amount = parseFloat(item.amount || 0);
+            if (!monthlyData[item.month]) monthlyData[item.month] = 0;
+            monthlyData[item.month] += amount;
+            if (!categoryData[item.category]) categoryData[item.category] = 0;
+            categoryData[item.category] += amount;
+            tableBody.innerHTML += `<tr class="border-b border-gray-800 hover:bg-gray-800 transition-colors">
+                <td class="p-4">${item.month} ${item.year || ''}</td>
+                <td class="p-4"><span class="text-purple-400">●</span> ${item.category}</td>
+                <td class="p-4 font-bold">฿${parseFloat(item.amount).toLocaleString()}</td>
+                <td class="p-4 text-gray-400">${item.note || '-'}</td>
+                <td class="p-4 text-center"><button onclick="deleteItem(${item.id})" class="text-red-400 hover:text-red-600 cursor-pointer">🗑️</button></td>
+            </tr>`;
+        });
+        let maxMonthAmount = 0;
+        Object.values(monthlyData).forEach(value => { if (value > maxMonthAmount) maxMonthAmount = value; });
+        document.getElementById('totalYear').innerText = `฿${total.toLocaleString()}`;
+        document.getElementById('maxMonth').innerText = `฿${maxMonthAmount.toLocaleString()}`;
+        document.getElementById('itemCount').innerText = count;
+        updateMonthlyTotalChart(monthlyData);
+        updateMonthlyDetailChart(data);
+        updateYearlyTotalChart(categoryData);
+        updateYearlyDetailChart(data);
+    }
+
+    function updateMonthlyTotalChart(monthlyData) {
+        const labels = monthNames;
+        const chartData = monthNames.map(month => monthlyData[month] || 0);
+        const ctx = document.getElementById('monthlyTotalChart').getContext('2d');
+        if (monthlyTotalChartInstance) {
+            monthlyTotalChartInstance.data.labels = labels;
+            monthlyTotalChartInstance.data.datasets[0].data = chartData;
+            monthlyTotalChartInstance.update();
+        } else {
+            monthlyTotalChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: labels, datasets: [{ label: 'ยอดรายจ่าย', data: chartData, backgroundColor: 'rgba(59, 130, 246, 0.8)', borderColor: 'rgba(59, 130, 246, 1)', borderWidth: 1, borderRadius: 4 }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' } } }, scales: { y: { beginAtZero: true, ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } }, x: { ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } } } }
+            });
+        }
+    }
+
+    function updateMonthlyDetailChart(data) {
+        const categoryData = {}, monthlyByCategory = {};
+        data.forEach(item => {
+            if (!categoryData[item.category]) categoryData[item.category] = true;
+            const key = item.month;
+            if (!monthlyByCategory[key]) monthlyByCategory[key] = {};
+            if (!monthlyByCategory[key][item.category]) monthlyByCategory[key][item.category] = 0;
+            monthlyByCategory[key][item.category] += parseFloat(item.amount || 0);
+        });
+        const categories = Object.keys(categoryData);
+        const datasets = categories.map(cat => ({
+            label: cat,
+            data: monthNames.map(month => monthlyByCategory[month]?.[cat] || 0),
+            backgroundColor: categoryColors[cat] || 'rgba(128, 128, 128, 0.8)',
+            borderColor: categoryColors[cat] || 'rgba(128, 128, 128, 1)',
+            borderWidth: 1
+        }));
+        const ctx = document.getElementById('monthlyDetailChart').getContext('2d');
+        if (monthlyDetailChartInstance) {
+            monthlyDetailChartInstance.data.labels = monthNames;
+            monthlyDetailChartInstance.data.datasets = datasets;
+            monthlyDetailChartInstance.update();
+        } else {
+            monthlyDetailChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: monthNames, datasets: datasets },
+                options: { responsive: true, maintainAspectRatio: true, scales: { x: { stacked: true, ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } }, y: { stacked: true, beginAtZero: true, ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } } }, plugins: { legend: { labels: { color: '#fff' } } } }
+            });
+        }
+    }
+
+    function updateYearlyTotalChart(categoryData) {
+        const labels = Object.keys(categoryData);
+        const chartData = Object.values(categoryData);
+        const ctx = document.getElementById('yearlyTotalChart').getContext('2d');
+        const colors = labels.map(cat => categoryColors[cat] || 'rgba(128, 128, 128, 0.8)');
+        if (yearlyTotalChartInstance) {
+            yearlyTotalChartInstance.data.labels = labels;
+            yearlyTotalChartInstance.data.datasets[0].data = chartData;
+            yearlyTotalChartInstance.data.datasets[0].backgroundColor = colors;
+            yearlyTotalChartInstance.update();
+        } else {
+            yearlyTotalChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: { labels: labels, datasets: [{ data: chartData, backgroundColor: colors, borderColor: '#1e293b', borderWidth: 2 }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' }, position: 'bottom' } } }
+            });
+        }
+    }
+
+    function updateYearlyDetailChart(data) {
+        const summary = {};
+        data.forEach(item => {
+            const key = item.category;
+            if (!summary[key]) summary[key] = 0;
+            summary[key] += parseFloat(item.amount || 0);
+        });
+        const labels = Object.keys(summary);
+        const chartData = Object.values(summary);
+        const colors = labels.map(cat => categoryColors[cat] || 'rgba(128, 128, 128, 0.8)');
+        const ctx = document.getElementById('yearlyDetailChart').getContext('2d');
+        if (yearlyDetailChartInstance) {
+            yearlyDetailChartInstance.data.labels = labels;
+            yearlyDetailChartInstance.data.datasets[0].data = chartData;
+            yearlyDetailChartInstance.data.datasets[0].backgroundColor = colors;
+            yearlyDetailChartInstance.update();
+        } else {
+            yearlyDetailChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: labels, datasets: [{ label: 'ยอดรวมตามหมวดหมู่', data: chartData, backgroundColor: colors, borderColor: colors.map(c => c.replace('0.8', '1')), borderWidth: 1, borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: '#fff' } } }, scales: { x: { beginAtZero: true, ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } }, y: { ticks: { color: '#9CA3AF' }, grid: { color: '#374151' } } } }
+            });
+        }
+    }
+
+    function switchChart(tabName) {
+        document.querySelectorAll('.chart-container').forEach(el => el.style.display = 'none');
+        document.getElementById(tabName).style.display = 'block';
+        document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.remove('active', 'bg-blue-600'); btn.classList.add('bg-gray-700'); });
+        document.querySelector(`[data-tab="${tabName}"]`).classList.add('active', 'bg-blue-600');
+        document.querySelector(`[data-tab="${tabName}"]`).classList.remove('bg-gray-700');
+        setTimeout(() => {
+            if (tabName === 'monthly-total' && monthlyTotalChartInstance) monthlyTotalChartInstance.resize();
+            if (tabName === 'monthly-detail' && monthlyDetailChartInstance) monthlyDetailChartInstance.resize();
+            if (tabName === 'yearly-total' && yearlyTotalChartInstance) yearlyTotalChartInstance.resize();
+            if (tabName === 'yearly-detail' && yearlyDetailChartInstance) yearlyDetailChartInstance.resize();
+        }, 100);
+    }
+
+    document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const selectedMonth = document.getElementById('monthSelect').value;
+        const selectedYear = document.getElementById('yearInput').value;
+        const selectedCategory = document.getElementById('category').value;
+        const selectedAmount = document.getElementById('amount').value;
+        const selectedNote = document.getElementById('note').value;
+        const newEntry = { id: Date.now(), month: selectedMonth, year: selectedYear, category: selectedCategory, amount: selectedAmount, note: selectedNote, created_at: new Date().toLocaleString() };
+        const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: [newEntry] }) });
+        if (response.ok) { alert('บันทึกสำเร็จ!'); document.getElementById('expenseForm').reset(); toggleModal(); fetchData(); }
+        else { alert('เกิดข้อผิดพลาด: ' + response.statusText); }
+    });
+
+    function toggleModal() {
+        const modal = document.getElementById('modal');
+        const isHidden = modal.style.display === 'none';
+        modal.style.display = isHidden ? 'flex' : 'none';
+    }
+
+    async function deleteItem(id) {
+        if (confirm('ยืนยันการลบรายการนี้?')) {
+            await fetch(`${API_URL}/id/${id}`, { method: 'DELETE' });
+            fetchData();
+        }
+    }
+
+    fetchData();
+    </script>
+
+
+
+</script>
+</body>
+</html>
